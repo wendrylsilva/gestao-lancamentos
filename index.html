@@ -227,6 +227,7 @@ tr.g td{background:var(--soft)}
 /* ===== Capa com login (celular em pe: arte vertical; computador/horizontal: arte larga) ===== */
 #capa{position:fixed;inset:0;z-index:100;background:#00102F;overflow:hidden;transition:opacity .45s ease,transform .45s ease}
 #capa.saindo{opacity:0;transform:scale(1.04);pointer-events:none}
+#capa.oculta{display:none}
 #capa .palco{position:absolute;left:50%;top:0;transform:translateX(-50%);width:max(100vw,calc(100vh*9/16));aspect-ratio:9/16;background:url(capa-mobile.jpg) center/100% 100% no-repeat;container-type:inline-size}
 #capa .palco:after{content:"";position:absolute;left:0;right:0;bottom:0;height:46%;background:linear-gradient(180deg,rgba(0,16,47,0),rgba(0,16,47,.88));pointer-events:none}
 #capa .tit-capa{position:absolute;left:0;right:0;top:35%;text-align:center;color:#fff;padding:0 4%;z-index:1}
@@ -326,7 +327,23 @@ chamar(nome, a).then(function(r){ if (ok) ok(r); }, function(e){ if (fail) fail(
 }});
 }
 window.google = { script: { run: mk(null, null) } };
-function fechar(){ var c = document.getElementById('capa'); if (c) { c.classList.add('saindo'); setTimeout(function(){ c.parentNode && c.parentNode.removeChild(c); }, 520); } }
+function fechar(){ var c = document.getElementById('capa'); if (c) { c.classList.add('saindo'); setTimeout(function(){ c.classList.remove('saindo'); c.classList.add('oculta'); }, 520); } }
+function logado(){ try { return !!localStorage.getItem('lanc_token'); } catch (e) { return false; } }
+/* Ao sair (ou se a sessao expirar) o app volta para a tela de menu/login antiga: aqui a capa reaparece no lugar dela. */
+function mostrarCapa(){
+var c = document.getElementById('capa'); if (!c || !c.classList.contains('oculta')) return;
+var m = document.getElementById('lmsg') || document.getElementById('mmsg'), aviso = m ? m.textContent.trim() : '';
+tentativa++; vig = 999;
+document.getElementById('cUsr').value = ''; document.getElementById('cPwd').value = '';
+document.getElementById('cPwd').type = 'password';
+var bt = document.getElementById('btnLogin'); bt.disabled = false; bt.textContent = 'ENTRAR';
+document.getElementById('cErro').textContent = aviso;
+c.classList.remove('oculta');
+}
+var alvo = document.getElementById('app');
+if (alvo && window.MutationObserver) new MutationObserver(function(){
+if (!logado() && (document.getElementById('m-gest') || document.getElementById('usr'))) mostrarCapa();
+}).observe(alvo, { childList: true, subtree: true });
 var areaCapa = 'gestao';
 function trocar(a){
 areaCapa = a;
@@ -368,7 +385,7 @@ var iv = setInterval(function(){
 if (minha !== tentativa) { clearInterval(iv); return; }
 n++;
 var u = document.getElementById('usr'), p = document.getElementById('pwd'), e = document.getElementById('entrar');
-var menu = document.getElementById(areaCapa === 'motorista' ? 'm-mot' : 'm-gest');
+var menu = document.getElementById(areaCapa === 'motorista' ? 'm-mot' : 'm-gest'), a0 = document.getElementById('app');
 if (!enviado) {
 if (u && p && e) {
 var ehMot = !!u.getAttribute('maxlength');
@@ -376,6 +393,7 @@ if ((areaCapa === 'motorista') !== ehMot) { var v = document.getElementById('vol
 setar(u, usr); setar(p, pwd); enviado = true; e.click(); return;
 }
 if (menu) { menu.click(); return; }
+if (a0 && a0.textContent.indexOf('Carregando') !== 0 && a0.innerHTML) { clearInterval(iv); fim(''); fechar(); return; }
 } else {
 if (!document.getElementById('usr')) { clearInterval(iv); fim(''); fechar(); return; }
 var m = document.getElementById('lmsg');
@@ -388,7 +406,7 @@ if (n > 150) { clearInterval(iv); fim('Sem resposta do servidor. Tente de novo.'
 var vig = 0, vi = setInterval(function(){
 vig++;
 var a = document.getElementById('app'), c = document.getElementById('capa');
-if (!c) { clearInterval(vi); return; }
+if (!c || c.classList.contains('oculta')) { clearInterval(vi); return; }
 if (a && a.textContent.indexOf('Carregando') !== 0 && a.innerHTML && !document.getElementById('m-gest') && !document.getElementById('usr') && !document.getElementById('lmsg')) { clearInterval(vi); fechar(); }
 if (vig > 60) clearInterval(vi);
 }, 250);
