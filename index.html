@@ -519,7 +519,7 @@ document.getElementById('app').innerHTML =
 '<button type="button" class="send" id="m-gest">Gest\u00e3o</button>' +
 '<button type="button" class="send sec" id="m-mot">Prestador de servi\u00e7o</button>' +
 (aviso ? '<p class="msg erro" id="mmsg" style="margin:12px 0 0">' + esc(aviso) + '</p>' : '') +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 31</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 32</p></div>';
 document.getElementById('m-gest').addEventListener('click', function(){ escolherArea('gestao'); });
 document.getElementById('m-mot').addEventListener('click', function(){ escolherArea('motorista'); });
 }
@@ -544,7 +544,7 @@ document.getElementById('app').innerHTML =
 campoSenha('pwd', 'Senha', 'current-password', false) +
 '<button type="button" class="send" id="entrar">Entrar</button>' +
 '<p class="msg erro" id="lmsg">'+esc(aviso||'')+'</p>' +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 31</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 32</p></div>';
 ligarOlhos();
 document.getElementById('entrar').addEventListener('click', entrar);
 document.getElementById('voltar-menu').addEventListener('click', function(){ telaMenu(''); });
@@ -675,7 +675,7 @@ if (!lista.length) { box.innerHTML = '<div class="panel"><p class="sub" style="m
 var h = '<div class="panel"><b>Seus \u00faltimos envios</b>';
 lista.forEach(function(x){
 h += '<div class="lote"><div>' + esc(x.data) + ' \u00b7 ' + esc(x.quinzena) +
-'<small>' + x.n + (x.n > 1 ? ' lan\u00e7amentos' : ' lan\u00e7amento') + ', ' + x.total + ' pedidos</small></div>' +
+'<small>' + x.n + (x.n > 1 ? ' lan\u00e7amentos' : ' lan\u00e7amento') + ', ' + x.total + ' pedidos' + (x.adic ? ' \u00b7 adicional R$ ' + x.adic.toFixed(2).replace('.', ',') : '') + '</small></div>' +
 '<button type="button" class="mini" data-lote="' + esc(x.lote) + '">Editar</button></div>';
 });
 box.innerHTML = h + '</div>';
@@ -1251,7 +1251,7 @@ if (detSel.tipo === 'dia' ? l.data === detSel.data : l.prestador === detSel.nome
 var titulo = detSel.tipo === 'dia'
 ? 'Lan\u00e7amentos de ' + dm(detSel.data) + ' (' + dsem(detSel.data) + ')' + (detSel.hub ? ' \u00b7 ' + esc(detSel.hub) : ' \u00b7 todos os Hubs')
 : esc(detSel.nome) + ' \u00b7 ' + esc(detSel.hub) + ' \u00b7 ' + esc(r.filtros.titulo);
-var mostraHub = !detSel.hub, ped = 0, col = 0, val = 0;
+var mostraHub = !detSel.hub, ped = 0, col = 0, val = 0, adv = 0;
 var h = '<div class="panel det"><div class="hubhead"><b>' + titulo + '</b><button type="button" class="mini" data-go="fechar">Fechar</button></div>';
 if (!rows.length) {
 var cal = r.calendario, trab = detSel.tipo === 'dia' && setDias(cal)[detSel.data];
@@ -1259,16 +1259,15 @@ h += '<p class="sub" style="margin:0">' + (detSel.tipo === 'dia' ? (trab ? 'Dia 
 return h;
 }
 h += '<div class="tscroll"><table><tr>' + (detSel.tipo === 'prest' ? '<th>Data</th>' : '') + (mostraHub ? '<th>Hub</th>' : '') + (detSel.tipo === 'dia' ? '<th>Prestador</th>' : '') +
-'<th>Turno</th><th>Tipo</th><th>Cidades</th><th class="n">Valor</th><th>Gestor</th></tr>';
+'<th>Turno</th><th>Tipo</th><th>Cidades</th><th class="n">Valor</th><th class="n">Adicional</th><th>Gestor</th><th>Observa\u00e7\u00e3o</th></tr>';
 rows.forEach(function(x){
 var l = x.l, cid = Object.keys(l.regioes).map(function(k){ return esc(k) + ' ' + l.regioes[k]; }).join(' \u00b7 ');
-ped += l.pedidos; col += l.coletas; val += l.valor;
+ped += l.pedidos; col += l.coletas; val += l.valor; adv += (l.adic || 0);
 h += '<tr>' + (detSel.tipo === 'prest' ? '<td>' + dm(l.data) + ' (' + dsem(l.data) + ')</td>' : '') + (mostraHub ? '<td>' + esc(x.hub) + '</td>' : '') +
 (detSel.tipo === 'dia' ? '<td>' + esc(l.prestador) + '</td>' : '') +
-'<td>' + esc(l.turno) + '</td><td>' + esc(l.modal) + '</td><td>' + (cid || '\u2014') + '</td><td class="n">' + brl(l.valor) + '</td><td>' + esc(l.gestor) + '</td></tr>' +
-(l.obs ? '<tr class="obs"><td colspan="9">Coment\u00e1rio: ' + esc(l.obs) + '</td></tr>' : '');
+'<td>' + esc(l.turno) + '</td><td>' + esc(l.modal) + '</td><td>' + (cid || '\u2014') + '</td><td class="n">' + brl(l.valor) + '</td><td class="n">' + (l.adic ? '<b>' + brl(l.adic) + '</b>' : '\u2014') + '</td><td>' + esc(l.gestor) + '</td><td style="min-width:140px;white-space:normal">' + (l.obs ? esc(l.obs) : '\u2014') + '</td></tr>';
 });
-h += '<tr class="t"><td colspan="' + ((detSel.tipo === 'prest' ? 1 : 0) + (mostraHub ? 1 : 0) + (detSel.tipo === 'dia' ? 1 : 0) + 2) + '">Total \u00b7 ' + ped + ' entregas \u00b7 ' + col + ' coletas</td><td></td><td class="n">' + brl(val) + '</td><td></td></tr></table></div></div>';
+h += '<tr class="t"><td colspan="' + ((detSel.tipo === 'prest' ? 1 : 0) + (mostraHub ? 1 : 0) + (detSel.tipo === 'dia' ? 1 : 0) + 2) + '">Total \u00b7 ' + ped + ' entregas \u00b7 ' + col + ' coletas</td><td></td><td class="n">' + brl(val) + '</td><td class="n">' + brl(adv) + '</td><td></td><td></td></tr></table></div></div>';
 return h;
 }
 function tabelaHub(hub){
@@ -1322,7 +1321,16 @@ h += '<div class="adic"><div><b>' + esc(a.descricao) + '</b> \u00b7 ' + brl(a.va
 '<small>' + esc(a.operacao) + ' \u00b7 ' + (a.destino === 'gestao' ? 'Gest\u00e3o' : (a.destino === 'entregador' ? 'Prestador' : (a.destino === 'geral' ? 'Geral' : 'Auto'))) + (a.pessoa ? ' \u00b7 ' + esc(a.pessoa) : '') + '</small></div>' +
 '<button type="button" class="mini adic-del" data-id="' + esc(a.id) + '">Remover</button></div>';
 });
-} else h += '<p class="sub" style="margin:0 0 8px">Nenhum adicional lan\u00e7ado.</p>';
+} else h += '<p class="sub" style="margin:0 0 8px">Nenhum adicional lan\u00e7ado pelo Painel.</p>';
+var dos = [];
+r.resultado.hubs.forEach(function(hb){ if (op && hb.operacao !== op) return; hb.linhas.forEach(function(l){ if (l.adic) dos.push({ hub: hb.operacao, l: l }); }); });
+dos.sort(function(a, b){ return a.l.data < b.l.data ? -1 : (a.l.data > b.l.data ? 1 : 0); });
+h += '<p class="sub" style="margin:12px 0 4px"><b>Adicionais informados nos lan\u00e7amentos</b> (somados ao prestador; para alterar, corrija o lan\u00e7amento)</p>';
+if (dos.length) {
+var somaDos = 0;
+dos.forEach(function(x){ somaDos += x.l.adic; h += '<div class="adic"><div><b>' + esc(x.l.prestador) + '</b> \u00b7 ' + brl(x.l.adic) + '<small>' + dm(x.l.data) + ' \u00b7 ' + esc(x.hub) + (x.l.turno ? ' \u00b7 ' + esc(x.l.turno) : '') + (x.l.pedidos || x.l.coletas ? '' : ' \u00b7 sem entregas') + '</small>' + (x.l.obs ? '<small>Observa\u00e7\u00e3o: ' + esc(x.l.obs) + '</small>' : '') + '</div></div>'; });
+h += '<div class="adic"><div><b>Total dos lan\u00e7amentos \u00b7 ' + brl(somaDos) + '</b></div></div>';
+} else h += '<p class="sub" style="margin:0 0 8px">Nenhum adicional informado nos lan\u00e7amentos deste per\u00edodo.</p>';
 var sel = op || 'Santos';
 h += '<datalist id="p-nomes">' + r.nomes.map(function(n){ return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
 '<div class="grid3" style="margin-top:10px">' +
@@ -1448,6 +1456,7 @@ h += kpisHtml([
 ['Total a pagar \u00b7 ' + esc(op), brl(s.total), a && !ant.parcial ? delta(s.total, a.total, rot, false) : ''],
 ['Faturamento dos servi\u00e7os', brl(s.fat), a ? delta(s.fat, a.fat, rot, true) : ''],
 ['Gest\u00e3o', brl(s.gestao)],
+['Adicionais', brl(s.adic)],
 ['Entregas', fnum(s.entregas), a ? delta(s.entregas, a.entregas, rot, true) : ''],
 ['Coletas', fnum(s.coletas), a ? delta(s.coletas, a.coletas, rot, true) : ''],
 ['Prestadores ativos', fnum(s.ativos), a ? delta(s.ativos, a.ativos, rot, true) : '']
@@ -1489,7 +1498,7 @@ h += kpisHtml([
 ['Gest\u00e3o', brl(t.gestao)],
 ['Entregas', fnum(t.pedidos), at ? delta(t.pedidos, at.entregas, rot, true) : ''],
 ['Coletas', fnum(t.coletas), at ? delta(t.coletas, at.coletas, rot, true) : ''],
-['Adicionais dos lan\u00e7amentos', brl(t.uber)]
+['Adicionais', brl(hs.reduce(function(a, x){ return a + x.adic; }, 0))]
 ].concat(kpiProjDias(r, '', fatTot)));
 h += kpisCustos(r, '', t.geral);
 h += fechamentoHtml(r);
@@ -1750,13 +1759,13 @@ if (r.custos && r.custos.aplica) { var cc = r.custos.hubs[h.operacao]; l.push([h
 return l;
 }
 function csvLancamentos(r, op){
-var l = [['Data', 'Dia', 'Hub', 'Prestador', 'Turno', 'Tipo', 'Cidades', 'Entregas', 'Coletas', 'Valor', 'Gestor', 'Coment\u00e1rio']];
+var l = [['Data', 'Dia', 'Hub', 'Prestador', 'Turno', 'Tipo', 'Cidades', 'Entregas', 'Coletas', 'Valor', 'Valor adicional', 'Gestor', 'Coment\u00e1rio']];
 r.resultado.hubs.forEach(function(h){
 if (op && h.operacao !== op) return;
 h.linhas.forEach(function(x){
 var p = x.data.split('-');
 l.push([p[2] + '/' + p[1] + '/' + p[0], dsem(x.data), h.operacao, x.prestador, x.turno, x.modal,
-Object.keys(x.regioes).map(function(k){ return k + ' ' + x.regioes[k]; }).join(' + '), x.pedidos, x.coletas, x.valor, x.gestor, x.obs]);
+Object.keys(x.regioes).map(function(k){ return k + ' ' + x.regioes[k]; }).join(' + '), x.pedidos, x.coletas, x.valor, x.adic || 0, x.gestor, x.obs]);
 });
 });
 return l;
