@@ -309,7 +309,7 @@ tr.g td{background:var(--soft)}
 <script>
 /* Ponte com o servidor (Apps Script): reproduz google.script.run usando fetch, para a tela funcionar igual hospedada no GitHub. */
 (function(){
-var URL_APP = (window.TC_CONFIG && window.TC_CONFIG.URL_APP) || '';
+var URL_APP = (window.TC_CONFIG && /^https:\/\/script\.google\.com\/.+\/exec$/.test(window.TC_CONFIG.URL_APP||'') && window.TC_CONFIG.URL_APP) || 'https://script.google.com/macros/s/AKfycbwp7WiNbM1V6MWMLLS8bliB0TBBeTeu8gV-Ku2eebVVglA0XNSyU_IVimyO_1YXA8o1/exec';
 function chamar(fn, args){
 if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(URL_APP)) return Promise.reject(new Error('Endere\u00e7o do servidor n\u00e3o configurado (arquivo config.js).'));
 return fetch(URL_APP, { method: 'POST', body: JSON.stringify({ acao: fn, dados: args }) })
@@ -519,7 +519,7 @@ document.getElementById('app').innerHTML =
 '<button type="button" class="send" id="m-gest">Gest\u00e3o</button>' +
 '<button type="button" class="send sec" id="m-mot">Prestador de servi\u00e7o</button>' +
 (aviso ? '<p class="msg erro" id="mmsg" style="margin:12px 0 0">' + esc(aviso) + '</p>' : '') +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 32</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 34</p></div>';
 document.getElementById('m-gest').addEventListener('click', function(){ escolherArea('gestao'); });
 document.getElementById('m-mot').addEventListener('click', function(){ escolherArea('motorista'); });
 }
@@ -544,7 +544,7 @@ document.getElementById('app').innerHTML =
 campoSenha('pwd', 'Senha', 'current-password', false) +
 '<button type="button" class="send" id="entrar">Entrar</button>' +
 '<p class="msg erro" id="lmsg">'+esc(aviso||'')+'</p>' +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 32</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 34</p></div>';
 ligarOlhos();
 document.getElementById('entrar').addEventListener('click', entrar);
 document.getElementById('voltar-menu').addEventListener('click', function(){ telaMenu(''); });
@@ -631,7 +631,7 @@ document.getElementById('app').innerHTML =
 '<div class="top"><div class="cab">' + marca() + '</div>' +
 '<div class="tools"><button type="button" class="mini" id="recentes">Corrigir envio</button>' +
 '<button type="button" class="mini" id="ir-menu">Menu</button>' +
-(c.admin ? '<button type="button" class="mini" id="ir-painel">Painel</button>' : '') +
+(c.admin ? '<button type="button" class="mini" id="ir-painel">Painel</button><button type="button" class="mini" id="ir-fatura">Envio de Fatura</button>' : '') +
 '<button type="button" class="mini" id="ir-senha">Senha</button><button type="button" class="mini" id="sair">Sair</button></div></div>' +
 '<h1 style="margin-top:12px">Lan\u00e7amento di\u00e1rio</h1>' +
 '<p class="sub">'+esc(c.gestor)+' \u00b7 opera\u00e7\u00e3o '+esc(c.operacao)+'</p>' +
@@ -649,6 +649,7 @@ document.getElementById('sair').addEventListener('click', sair);
 document.getElementById('ir-menu').addEventListener('click', irMenu);
 document.getElementById('ir-senha').addEventListener('click', function(){ abrirSenha(function(){ iniciar(ctx); }); });
 if (c.admin) document.getElementById('ir-painel').addEventListener('click', abrirPainel);
+if (c.admin) document.getElementById('ir-fatura').addEventListener('click', abrirFatura);
 document.getElementById('recentes').addEventListener('click', listarRecentes);
 document.getElementById('data').addEventListener('change', chips);
 document.getElementById('quinz').addEventListener('input', function(){ document.getElementById('e-top').textContent=''; });
@@ -939,6 +940,7 @@ var hoje = (ctx && ctx.hoje) || new Date().toISOString().slice(0, 10);
 document.getElementById('app').innerHTML =
 '<div class="top"><div class="cab">' + marca() + '</div>' +
 '<div class="tools">' + (ctx.operacao ? '<button type="button" class="mini" id="ir-lanc">Lan\u00e7ar</button>' : '') +
+'<button type="button" class="mini" id="ir-fatura">Envio de Fatura</button>' +
 '<button type="button" class="mini" id="ir-menu">Menu</button>' +
 '<button type="button" class="mini" id="ir-senha">Senha</button><button type="button" class="mini" id="sair">Sair</button></div></div>' +
 '<h1 style="margin-top:12px">Painel da empresa</h1><p class="sub">'+esc(ctx.gestor)+'</p>' +
@@ -956,6 +958,7 @@ document.getElementById('app').innerHTML =
 document.getElementById('sair').addEventListener('click', sair);
 document.getElementById('ir-menu').addEventListener('click', irMenu);
 document.getElementById('ir-senha').addEventListener('click', function(){ abrirSenha(abrirPainel); });
+document.getElementById('ir-fatura').addEventListener('click', abrirFatura);
 if (ctx.operacao) document.getElementById('ir-lanc').addEventListener('click', function(){ iniciar(ctx); });
 document.getElementById('p-modo').addEventListener('change', function(){
 var per = this.value === 'periodo';
@@ -970,6 +973,206 @@ document.getElementById('p-fr').addEventListener('input', function(){ fracaoManu
 document.getElementById('p-ok').addEventListener('click', buscarPainel);
 ligarInteracao();
 buscarPainel();
+}
+/* ===== Envio de Fatura (somente Admin) ===== */
+var fatEst = null, fatPdf = {};
+function abrirFatura(){
+larg(true);
+document.getElementById('app').innerHTML =
+'<div class="top"><div class="cab">' + marca() + '</div>' +
+'<div class="tools"><button type="button" class="mini" id="ir-painel2">Painel</button>' +
+(ctx.operacao ? '<button type="button" class="mini" id="ir-lanc">Lan\u00e7ar</button>' : '') +
+'<button type="button" class="mini" id="ir-menu">Menu</button>' +
+'<button type="button" class="mini" id="sair">Sair</button></div></div>' +
+'<h1 style="margin-top:12px">Envio de Fatura</h1>' +
+'<p class="sub">Fechamento da semana anterior (segunda a domingo). Valores com impostos, definidos na aba Faturamento da planilha.</p>' +
+'<div class="panel"><div class="grid3">' +
+'<div><label for="f-de">De</label><input type="date" id="f-de"></div>' +
+'<div><label for="f-ate">At\u00e9</label><input type="date" id="f-ate"></div>' +
+'<div style="display:flex;align-items:flex-end;gap:8px;padding-bottom:10px"><input type="checkbox" id="f-dom"><label for="f-dom" style="margin:0">N\u00e3o incluir domingo</label></div>' +
+'</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="send" id="f-ok" style="flex:1">Atualizar</button>' +
+'<button type="button" class="mini" id="f-sem">Semana anterior</button></div>' +
+'<p class="msg" id="f-msg" role="status"></p></div><div id="f-res"></div>';
+document.getElementById('sair').addEventListener('click', sair);
+document.getElementById('ir-menu').addEventListener('click', irMenu);
+document.getElementById('ir-painel2').addEventListener('click', abrirPainel);
+if (ctx.operacao) document.getElementById('ir-lanc').addEventListener('click', function(){ iniciar(ctx); });
+document.getElementById('f-ok').addEventListener('click', function(){ buscarFatura(false); });
+document.getElementById('f-sem').addEventListener('click', function(){ buscarFatura(true); });
+buscarFatura(true);
+}
+function lerFat(){
+var o = { de: document.getElementById('f-de').value, ate: document.getElementById('f-ate').value,
+semDomingo: document.getElementById('f-dom').checked, extra: {}, devol: {}, adMan: {}, obs: {} };
+document.querySelectorAll('.fat-ad').forEach(function(i){ o.adMan[i.getAttribute('data-hub')] = Number(String(i.value).replace(',', '.')) || 0; });
+document.querySelectorAll('.fat-obs').forEach(function(i){ o.obs[i.getAttribute('data-hub')] = i.value; });
+document.querySelectorAll('.fat-man').forEach(function(i){
+var v = Math.max(0, Math.floor(Number(i.value) || 0));
+(i.getAttribute('data-k') === 'extra' ? o.extra : o.devol)[i.getAttribute('data-hub')] = v;
+});
+return o;
+}
+function buscarFatura(semana){
+var msg = document.getElementById('f-msg'), b = document.getElementById('f-ok');
+msg.className = 'msg'; msg.textContent = '';
+b.disabled = true; b.textContent = 'Calculando\u2026';
+var f = semana ? { de: '', ate: '', semDomingo: document.getElementById('f-dom').checked, extra: {}, devol: {}, adMan: {}, obs: {} } : lerFat();
+if (!semana) { f.extra = {}; f.devol = {}; f.adMan = {}; f.obs = {}; }
+google.script.run
+.withSuccessHandler(function(r){
+b.disabled = false; b.textContent = 'Atualizar';
+document.getElementById('f-de').value = r.de; document.getElementById('f-ate').value = r.ate;
+document.getElementById('f-dom').checked = !!r.semDomingo;
+fatEst = r; fatPdf = {};
+document.getElementById('f-res').innerHTML = renderFatura(r);
+ligarFatura();
+})
+.withFailureHandler(function(e){
+if (expirou(e)) return;
+b.disabled = false; b.textContent = 'Atualizar';
+msg.className = 'msg erro'; msg.textContent = e.message;
+})
+.getFatura(token, f);
+}
+function fatRecalc(r){
+var tot = 0;
+r.empresas.forEach(function(emp){
+emp.total = 0;
+emp.hubs.forEach(function(it){
+it.total = 0;
+r.servicos.forEach(function(s){
+it.sub[s.k] = Math.round((it.q[s.k] || 0) * (it.unit[s.k] || 0) * 100) / 100;
+it.total += it.sub[s.k];
+});
+it.sub.adMan = it.adMan || 0;
+it.total = Math.round((it.total + it.sub.adMan) * 100) / 100;
+emp.total += it.total;
+});
+tot += emp.total;
+});
+r.total = Math.round(tot * 100) / 100;
+}
+function renderFatura(r){
+var fech = !!r.fechada;
+var h = '<div class="panel"><b>Per\u00edodo: ' + esc(r.titulo) + '</b> \u00b7 ' +
+(fech ? '<span class="okmsg">Fechada em ' + esc(r.fechada.em) + ' por ' + esc(r.fechada.por) + '</span>' : '<span>Em aberto</span>') +
+(r.semDomingo ? ' \u00b7 sem domingo' : '') + '</div>';
+r.avisos.concat(fech ? [] : r.pendencias).forEach(function(a){ h += '<p class="msg erro" style="margin:8px 0">' + esc(a) + '</p>'; });
+r.empresas.forEach(function(emp){
+h += '<div class="panel"><b>' + esc(emp.nome) + '</b>' + (emp.razao ? ' \u00b7 ' + esc(emp.razao) : '') + (emp.cnpj ? ' \u00b7 CNPJ ' + esc(emp.cnpj) : '') +
+'<div class="tscroll" style="margin-top:6px"><table><tr><th>Hub</th><th>Servi\u00e7o</th><th class="n">Quantidade</th><th class="n">Valor unit\u00e1rio</th><th class="n">Subtotal</th></tr>';
+emp.hubs.forEach(function(it){
+r.servicos.forEach(function(s, i){
+var man = (s.k === 'extra' || s.k === 'devolucao') && !fech;
+var q = man ? '<input type="number" min="0" step="1" inputmode="numeric" class="fat-man" data-hub="' + esc(it.hub) + '" data-k="' + (s.k === 'extra' ? 'extra' : 'devol') + '" value="' + (it.q[s.k] || 0) + '" style="width:80px;text-align:right">' : String(it.q[s.k] || 0);
+h += '<tr><td>' + (i === 0 ? esc(it.hub) : '') + '</td><td>' + esc(s.nome) + (man ? ' <small>(digitar)</small>' : '') + '</td><td class="n">' + q + '</td>' +
+'<td class="n">' + (it.unit[s.k] === null ? '<span class="erro">\u2014</span>' : brl(it.unit[s.k])) + '</td><td class="n">' + brl(it.sub[s.k]) + '</td></tr>';
+});
+if (!fech) {
+h += '<tr><td></td><td>Valor adicional <small>(digitar, R$)</small></td><td class="n"><input type="number" step="0.01" inputmode="decimal" class="fat-ad" data-hub="' + esc(it.hub) + '" value="' + (it.adMan || 0) + '" style="width:100px;text-align:right"></td><td></td><td class="n">' + brl(it.adMan || 0) + '</td></tr>' +
+'<tr><td></td><td>Observa\u00e7\u00e3o</td><td colspan="3"><input type="text" maxlength="300" class="fat-obs" data-hub="' + esc(it.hub) + '" value="' + esc(it.obs || '') + '" placeholder="Aparece no PDF do cliente" style="width:100%"></td></tr>';
+} else {
+if (it.adMan) h += '<tr><td></td><td>Valor adicional</td><td></td><td></td><td class="n">' + brl(it.adMan) + '</td></tr>';
+if (it.obs) h += '<tr><td></td><td>Observa\u00e7\u00e3o</td><td colspan="3" style="white-space:normal">' + esc(it.obs) + '</td></tr>';
+}
+h += '<tr><td colspan="4"><b>Total ' + esc(it.hub) + '</b></td><td class="n"><b>' + brl(it.total) + '</b></td></tr>';
+});
+h += '<tr><td colspan="4"><b>Total ' + esc(emp.nome) + '</b></td><td class="n"><b>' + brl(emp.total) + '</b></td></tr></table></div></div>';
+});
+h += '<div class="panel total"><span>Total da fatura</span><strong>' + brl(r.total) + '</strong></div>';
+if (fech) {
+h += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="send" id="f-pdf" style="flex:1">Baixar PDF</button>' +
+'<button type="button" class="mini" id="f-reabrir">Reabrir</button></div>';
+} else {
+h += '<button type="button" class="send" id="f-fechar"' + ((r.pendencias.length || r.bloqueadaPorSobreposicao) ? ' disabled' : '') + '>Fechar semana e gerar PDF</button>';
+}
+h += '<p class="msg" id="f-msg2" role="status"></p><div id="f-pdfs"></div>';
+return h;
+}
+function listarPdfsFat(lista){
+fatPdf = {};
+var out = document.getElementById('f-pdfs');
+out.innerHTML = lista.map(function(x, i){
+fatPdf[i] = x;
+return '<div>' + esc(x.nome) + ' \u00b7 ' + brl(x.total) + '<br><button type="button" class="mini fat-baixar" data-i="' + i + '">Baixar PDF</button></div>';
+}).join('');
+out.querySelectorAll('.fat-baixar').forEach(function(b){
+b.addEventListener('click', function(){ baixarPdf(fatPdf[b.getAttribute('data-i')]); });
+});
+}
+function ligarFatura(){
+var r = fatEst;
+document.querySelectorAll('.fat-man,.fat-ad,.fat-obs').forEach(function(i){
+i.addEventListener('change', function(){
+var d = lerFat();
+r.empresas.forEach(function(emp){ emp.hubs.forEach(function(it){
+if (d.extra[it.hub] !== undefined) it.q.extra = d.extra[it.hub];
+if (d.devol[it.hub] !== undefined) it.q.devolucao = d.devol[it.hub];
+if (d.adMan[it.hub] !== undefined) it.adMan = d.adMan[it.hub];
+if (d.obs[it.hub] !== undefined) it.obs = d.obs[it.hub];
+}); });
+fatRecalc(r);
+document.getElementById('f-res').innerHTML = renderFatura(r);
+ligarFatura();
+});
+});
+var m = document.getElementById('f-msg2');
+var fc = document.getElementById('f-fechar');
+if (fc) fc.addEventListener('click', function(){
+if (!fc.getAttribute('data-ok')) {
+fc.setAttribute('data-ok', '1'); fc.textContent = 'Confirmar? Depois de fechada, os valores n\u00e3o mudam.';
+setTimeout(function(){ fc.removeAttribute('data-ok'); fc.textContent = 'Fechar semana e gerar PDF'; }, 5000);
+return;
+}
+fc.disabled = true; fc.textContent = 'Fechando\u2026';
+google.script.run
+.withSuccessHandler(function(x){
+fatEst = x;
+document.getElementById('f-res').innerHTML = renderFatura(x);
+ligarFatura();
+var m2 = document.getElementById('f-msg2');
+if (x.erroPdf) { m2.className = 'msg erro'; m2.textContent = x.erroPdf; }
+else { m2.className = 'msg okmsg'; m2.textContent = 'Semana fechada. PDF salvo no Drive (pasta Faturas TC Solutions).'; listarPdfsFat(x.pdfs); }
+})
+.withFailureHandler(function(e){
+if (expirou(e)) return;
+fc.disabled = false; fc.textContent = 'Fechar semana e gerar PDF';
+m.className = 'msg erro'; m.textContent = e.message;
+})
+.fecharFatura(token, lerFat());
+});
+var fp = document.getElementById('f-pdf');
+if (fp) fp.addEventListener('click', function(){
+fp.disabled = true; fp.textContent = 'Gerando\u2026';
+google.script.run
+.withSuccessHandler(function(lista){
+fp.disabled = false; fp.textContent = 'Baixar PDF';
+m.className = 'msg okmsg'; m.textContent = 'PDF salvo no Drive (pasta Faturas TC Solutions).';
+listarPdfsFat(lista);
+})
+.withFailureHandler(function(e){
+if (expirou(e)) return;
+fp.disabled = false; fp.textContent = 'Baixar PDF';
+m.className = 'msg erro'; m.textContent = e.message;
+})
+.gerarPdfFatura(token, lerFat());
+});
+var fr = document.getElementById('f-reabrir');
+if (fr) fr.addEventListener('click', function(){
+if (!fr.getAttribute('data-ok')) {
+fr.setAttribute('data-ok', '1'); fr.textContent = 'Confirmar?';
+setTimeout(function(){ fr.removeAttribute('data-ok'); fr.textContent = 'Reabrir'; }, 4000);
+return;
+}
+fr.disabled = true;
+google.script.run
+.withSuccessHandler(function(x){ fatEst = x; document.getElementById('f-res').innerHTML = renderFatura(x); ligarFatura(); })
+.withFailureHandler(function(e){
+if (expirou(e)) return;
+fr.disabled = false; m.className = 'msg erro'; m.textContent = e.message;
+})
+.reabrirFatura(token, lerFat());
+});
 }
 function lerFiltros(){
 return {
@@ -1259,15 +1462,15 @@ h += '<p class="sub" style="margin:0">' + (detSel.tipo === 'dia' ? (trab ? 'Dia 
 return h;
 }
 h += '<div class="tscroll"><table><tr>' + (detSel.tipo === 'prest' ? '<th>Data</th>' : '') + (mostraHub ? '<th>Hub</th>' : '') + (detSel.tipo === 'dia' ? '<th>Prestador</th>' : '') +
-'<th>Turno</th><th>Tipo</th><th>Cidades</th><th class="n">Valor</th><th class="n">Adicional</th><th>Gestor</th><th>Observa\u00e7\u00e3o</th></tr>';
+'<th>Turno</th><th>Tipo</th><th>Cidades</th><th class="n">Valor</th><th>Gestor</th><th>Observa\u00e7\u00e3o</th></tr>';
 rows.forEach(function(x){
 var l = x.l, cid = Object.keys(l.regioes).map(function(k){ return esc(k) + ' ' + l.regioes[k]; }).join(' \u00b7 ');
-ped += l.pedidos; col += l.coletas; val += l.valor; adv += (l.adic || 0);
+ped += l.pedidos; col += l.coletas; val += l.valor + (l.adic || 0);
 h += '<tr>' + (detSel.tipo === 'prest' ? '<td>' + dm(l.data) + ' (' + dsem(l.data) + ')</td>' : '') + (mostraHub ? '<td>' + esc(x.hub) + '</td>' : '') +
 (detSel.tipo === 'dia' ? '<td>' + esc(l.prestador) + '</td>' : '') +
-'<td>' + esc(l.turno) + '</td><td>' + esc(l.modal) + '</td><td>' + (cid || '\u2014') + '</td><td class="n">' + brl(l.valor) + '</td><td class="n">' + (l.adic ? '<b>' + brl(l.adic) + '</b>' : '\u2014') + '</td><td>' + esc(l.gestor) + '</td><td style="min-width:140px;white-space:normal">' + (l.obs ? esc(l.obs) : '\u2014') + '</td></tr>';
+'<td>' + esc(l.turno) + '</td><td>' + esc(l.modal) + '</td><td>' + (cid || '\u2014') + '</td><td class="n">' + brl(l.valor + (l.adic || 0)) + '</td><td>' + esc(l.gestor) + '</td><td style="min-width:160px;white-space:normal">' + (l.adic ? '<b>Valor adicional de ' + brl(l.adic) + '</b>' + (l.obs ? ' \u00b7 ' : '') : '') + (l.obs ? esc(l.obs) : (l.adic ? '' : '\u2014')) + '</td></tr>';
 });
-h += '<tr class="t"><td colspan="' + ((detSel.tipo === 'prest' ? 1 : 0) + (mostraHub ? 1 : 0) + (detSel.tipo === 'dia' ? 1 : 0) + 2) + '">Total \u00b7 ' + ped + ' entregas \u00b7 ' + col + ' coletas</td><td></td><td class="n">' + brl(val) + '</td><td class="n">' + brl(adv) + '</td><td></td><td></td></tr></table></div></div>';
+h += '<tr class="t"><td colspan="' + ((detSel.tipo === 'prest' ? 1 : 0) + (mostraHub ? 1 : 0) + (detSel.tipo === 'dia' ? 1 : 0) + 2) + '">Total \u00b7 ' + ped + ' entregas \u00b7 ' + col + ' coletas</td><td></td><td class="n">' + brl(val) + '</td><td></td><td></td></tr></table></div></div>';
 return h;
 }
 function tabelaHub(hub){
