@@ -1003,8 +1003,7 @@ buscarFatura(true);
 }
 function lerFat(){
 var o = { de: document.getElementById('f-de').value, ate: document.getElementById('f-ate').value,
-semDomingo: document.getElementById('f-dom').checked, devol: {}, adLin: {}, admin: {}, obs: {}, adExc: [] };
-document.querySelectorAll('.fat-adm').forEach(function(i){ o.admin[i.getAttribute('data-hub')] = Number(String(i.value).replace(',', '.')) || 0; });
+semDomingo: document.getElementById('f-dom').checked, devol: {}, adLin: {}, obs: {}, adExc: [] };
 document.querySelectorAll('.fat-obs').forEach(function(i){ o.obs[i.getAttribute('data-hub')] = i.value; });
 document.querySelectorAll('.fat-al-v').forEach(function(i){
 var h = i.getAttribute('data-hub'), k = Number(i.getAttribute('data-i'));
@@ -1023,7 +1022,7 @@ var msg = document.getElementById('f-msg'), b = document.getElementById('f-ok');
 msg.className = 'msg'; msg.textContent = '';
 b.disabled = true; b.textContent = 'Calculando\u2026';
 var f = semana ? { de: '', ate: '', semDomingo: document.getElementById('f-dom').checked } : lerFat();
-f.devol = {}; f.adLin = {}; f.admin = {}; f.obs = {}; f.adExc = [];
+f.devol = {}; f.adLin = {}; f.obs = {}; f.adExc = [];
 google.script.run
 .withSuccessHandler(function(r){
 b.disabled = false; b.textContent = 'Atualizar';
@@ -1064,16 +1063,16 @@ return '<tr><td>' + h0 + '</td><td>' + nome + '</td><td class="n">' + q + '</td>
 }
 function renderFatura(r){
 var fech = !!r.fechada;
-var h = '<div class="panel" style="font-size:17px"><b>Per\u00edodo: ' + esc(r.titulo) + '</b> \u00b7 ' +
+var h = '<div class="panel" style="font-size:15px"><b>Per\u00edodo: ' + esc(r.titulo) + '</b> \u00b7 ' +
 (fech ? '<span class="okmsg">Fechada em ' + esc(r.fechada.em) + ' por ' + esc(r.fechada.por) + '</span>' : '<span>Em aberto</span>') +
 (r.semDomingo ? ' \u00b7 sem domingo' : '') + '</div>';
 r.avisos.concat(fech ? [] : r.pendencias).forEach(function(a){ h += '<p class="msg erro" style="margin:8px 0">' + esc(a) + '</p>'; });
 r.empresas.forEach(function(emp){
-h += '<div class="panel"><div style="font-size:19px;line-height:1.4"><b style="font-size:22px">' + esc(emp.nome) + '</b>' + (emp.razao ? '<br><b>' + esc(emp.razao) + '</b>' : '') + (emp.cnpj ? '<br>CNPJ ' + esc(emp.cnpj) : '') + '</div>' +
+h += '<div class="panel"><div style="font-size:15px;line-height:1.45;background:var(--soft);border-left:4px solid var(--accent);border-radius:8px;padding:10px 12px;color:var(--ink)"><b style="font-size:17px">' + esc(emp.nome) + '</b>' + (emp.razao ? '<br><b>' + esc(emp.razao) + '</b>' : '') + (emp.cnpj ? '<br>CNPJ ' + esc(emp.cnpj) : '') + '</div>' +
 '<div class="tscroll" style="margin-top:8px;font-size:15px"><table><tr><th>Hub</th><th>Servi\u00e7o</th><th class="n">Quantidade</th><th class="n">Valor unit\u00e1rio</th><th class="n">Subtotal</th></tr>';
 emp.hubs.forEach(function(it){
 var primeira = true;
-function hubCel(){ if (primeira) { primeira = false; return '<b style="font-size:17px">' + esc(it.hub) + '</b>'; } return ''; }
+function hubCel(){ if (primeira) { primeira = false; return '<b style="font-size:15px">' + esc(it.hub) + '</b>'; } return ''; }
 var tem = false;
 it.cidades.forEach(function(c){
 if (!(c.q > 0)) return;
@@ -1104,8 +1103,8 @@ h += '<tr><td></td><td colspan="3"><div style="display:flex;gap:6px"><input type
 '<td class="n"><button type="button" class="mini fat-al-del" data-hub="' + esc(it.hub) + '" data-i="' + i + '" aria-label="Remover linha">\u2715</button></td></tr>';
 });
 h += '<tr><td></td><td colspan="4"><button type="button" class="mini fat-al-add" data-hub="' + esc(it.hub) + '">+ linha de adicional</button></td></tr>';
-h += '<tr><td></td><td>Administra\u00e7\u00e3o <small>(digitar, R$)</small></td><td class="n"><input type="number" step="0.01" inputmode="decimal" class="fat-adm" data-hub="' + esc(it.hub) + '" value="' + (it.admin || 0) + '" style="width:110px;text-align:right"></td><td></td><td class="n" data-as="' + esc(it.hub) + '">' + brl(it.admin || 0) + '</td></tr>' +
-'<tr><td></td><td>Observa\u00e7\u00e3o <small>(da nota)</small></td><td colspan="3"><input type="text" maxlength="300" class="fat-obs" data-hub="' + esc(it.hub) + '" value="' + esc(it.obs || '') + '" placeholder="Aparece nos dois PDFs" style="width:100%"></td></tr>';
+if (it.admin) h += '<tr><td></td><td colspan="3">Administra\u00e7\u00e3o <small>(valor da planilha)</small></td><td class="n">' + brl(it.admin) + '</td></tr>';
+h += '<tr><td></td><td>Observa\u00e7\u00e3o <small>(da nota)</small></td><td colspan="3"><input type="text" maxlength="300" class="fat-obs" data-hub="' + esc(it.hub) + '" value="' + esc(it.obs || '') + '" placeholder="Aparece nos dois PDFs" style="width:100%"></td></tr>';
 }
 h += '<tr><td colspan="4"><b>Total ' + esc(it.hub) + '</b></td><td class="n"><b data-th="' + esc(it.hub) + '">' + brl(it.total) + '</b></td></tr>';
 });
@@ -1137,7 +1136,6 @@ function fatSync(r){
 var d = lerFat();
 r.empresas.forEach(function(emp){ emp.hubs.forEach(function(it){
 if (d.devol[it.hub] !== undefined) it.devol.q = d.devol[it.hub];
-if (d.admin[it.hub] !== undefined) it.admin = d.admin[it.hub];
 if (d.obs[it.hub] !== undefined) it.obs = d.obs[it.hub];
 if (d.adLin[it.hub] !== undefined) it.adLinhas = d.adLin[it.hub].filter(function(x){ return !!x; });
 it.adicionais.forEach(function(a){ a.incluir = d.adExc.indexOf(a.id) < 0; });
@@ -1148,7 +1146,7 @@ function ps(sel, v){ document.querySelectorAll(sel).forEach(function(e){ e.textC
 r.empresas.forEach(function(emp){
 emp.hubs.forEach(function(it){
 var q = function(a){ return '[' + a + '="' + it.hub.replace(/"/g, '') + '"]'; };
-ps(q('data-th'), it.total); ps(q('data-ds'), it.devol.sub); ps(q('data-as'), it.admin || 0);
+ps(q('data-th'), it.total); ps(q('data-ds'), it.devol.sub);
 });
 ps('[data-te="' + emp.nome.replace(/"/g, '') + '"]', emp.total);
 });
@@ -1164,7 +1162,7 @@ var r = fatEst;
 document.querySelectorAll('.fat-chk').forEach(function(i){
 i.addEventListener('change', function(){ fatSync(r); fatRedesenhar(r); });
 });
-document.querySelectorAll('.fat-man,.fat-adm,.fat-obs,.fat-al-v,.fat-al-o').forEach(function(i){
+document.querySelectorAll('.fat-man,.fat-obs,.fat-al-v,.fat-al-o').forEach(function(i){
 i.addEventListener('change', function(){ fatSync(r); fatRecalc(r); fatTotais(r); });
 });
 document.querySelectorAll('.fat-al-add').forEach(function(b){
