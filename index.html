@@ -519,7 +519,7 @@ document.getElementById('app').innerHTML =
 '<button type="button" class="send" id="m-gest">Gest\u00e3o</button>' +
 '<button type="button" class="send sec" id="m-mot">Prestador de servi\u00e7o</button>' +
 (aviso ? '<p class="msg erro" id="mmsg" style="margin:12px 0 0">' + esc(aviso) + '</p>' : '') +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 35</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 36</p></div>';
 document.getElementById('m-gest').addEventListener('click', function(){ escolherArea('gestao'); });
 document.getElementById('m-mot').addEventListener('click', function(){ escolherArea('motorista'); });
 }
@@ -544,7 +544,7 @@ document.getElementById('app').innerHTML =
 campoSenha('pwd', 'Senha', 'current-password', false) +
 '<button type="button" class="send" id="entrar">Entrar</button>' +
 '<p class="msg erro" id="lmsg">'+esc(aviso||'')+'</p>' +
-'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 35</p></div>';
+'</div><p class="sub" style="font-size:12px;text-align:center">vers\u00e3o 36</p></div>';
 ligarOlhos();
 document.getElementById('entrar').addEventListener('click', entrar);
 document.getElementById('voltar-menu').addEventListener('click', function(){ telaMenu(''); });
@@ -1003,22 +1003,27 @@ buscarFatura(true);
 }
 function lerFat(){
 var o = { de: document.getElementById('f-de').value, ate: document.getElementById('f-ate').value,
-semDomingo: document.getElementById('f-dom').checked, extra: {}, devol: {}, adMan: {}, obs: {}, adExc: [] };
-document.querySelectorAll('.fat-ad').forEach(function(i){ o.adMan[i.getAttribute('data-hub')] = Number(String(i.value).replace(',', '.')) || 0; });
+semDomingo: document.getElementById('f-dom').checked, devol: {}, adLin: {}, admin: {}, obs: {}, adExc: [] };
+document.querySelectorAll('.fat-adm').forEach(function(i){ o.admin[i.getAttribute('data-hub')] = Number(String(i.value).replace(',', '.')) || 0; });
 document.querySelectorAll('.fat-obs').forEach(function(i){ o.obs[i.getAttribute('data-hub')] = i.value; });
-document.querySelectorAll('.fat-chk').forEach(function(i){ if (!i.checked) o.adExc.push(i.getAttribute('data-id')); });
-document.querySelectorAll('.fat-man').forEach(function(i){
-var v = Math.max(0, Math.floor(Number(i.value) || 0));
-(i.getAttribute('data-k') === 'extra' ? o.extra : o.devol)[i.getAttribute('data-hub')] = v;
+document.querySelectorAll('.fat-al-v').forEach(function(i){
+var h = i.getAttribute('data-hub'), k = Number(i.getAttribute('data-i'));
+(o.adLin[h] = o.adLin[h] || [])[k] = { valor: Number(String(i.value).replace(',', '.')) || 0, obs: '' };
 });
+document.querySelectorAll('.fat-al-o').forEach(function(i){
+var h = i.getAttribute('data-hub'), k = Number(i.getAttribute('data-i'));
+if (o.adLin[h] && o.adLin[h][k]) o.adLin[h][k].obs = i.value;
+});
+document.querySelectorAll('.fat-chk').forEach(function(i){ if (!i.checked) o.adExc.push(i.getAttribute('data-id')); });
+document.querySelectorAll('.fat-man').forEach(function(i){ o.devol[i.getAttribute('data-hub')] = Math.max(0, Math.floor(Number(i.value) || 0)); });
 return o;
 }
 function buscarFatura(semana){
 var msg = document.getElementById('f-msg'), b = document.getElementById('f-ok');
 msg.className = 'msg'; msg.textContent = '';
 b.disabled = true; b.textContent = 'Calculando\u2026';
-var f = semana ? { de: '', ate: '', semDomingo: document.getElementById('f-dom').checked, extra: {}, devol: {}, adMan: {}, obs: {}, adExc: [] } : lerFat();
-if (!semana) { f.extra = {}; f.devol = {}; f.adMan = {}; f.obs = {}; f.adExc = []; }
+var f = semana ? { de: '', ate: '', semDomingo: document.getElementById('f-dom').checked } : lerFat();
+f.devol = {}; f.adLin = {}; f.admin = {}; f.obs = {}; f.adExc = [];
 google.script.run
 .withSuccessHandler(function(r){
 b.disabled = false; b.textContent = 'Atualizar';
@@ -1043,9 +1048,10 @@ emp.total = 0;
 emp.hubs.forEach(function(it){
 var t = 0;
 it.cidades.forEach(function(c){ c.sub = rd((c.q || 0) * (c.unit || 0)); t += c.sub; });
-['coleta', 'extra', 'devol'].forEach(function(k){ it[k].sub = rd((it[k].q || 0) * (it[k].unit || 0)); t += it[k].sub; });
+['coleta', 'devol'].forEach(function(k){ it[k].sub = rd((it[k].q || 0) * (it[k].unit || 0)); t += it[k].sub; });
 it.adicionais.forEach(function(a){ if (a.incluir) t += a.valor; });
-t += it.adMan || 0;
+it.adLinhas.forEach(function(l){ t += Number(l.valor) || 0; });
+t += it.admin || 0;
 it.total = rd(t);
 emp.total = rd(emp.total + it.total);
 });
@@ -1053,21 +1059,21 @@ tot += emp.total;
 });
 r.total = rd(tot);
 }
-function fatLinha(h0, nome, q, unit, sub, extra){
+function fatLinha(h0, nome, q, unit, sub){
 return '<tr><td>' + h0 + '</td><td>' + nome + '</td><td class="n">' + q + '</td><td class="n">' + (unit === null ? '<span class="erro">\u2014</span>' : brl(unit)) + '</td><td class="n">' + brl(sub) + '</td></tr>';
 }
 function renderFatura(r){
 var fech = !!r.fechada;
-var h = '<div class="panel"><b>Per\u00edodo: ' + esc(r.titulo) + '</b> \u00b7 ' +
+var h = '<div class="panel" style="font-size:17px"><b>Per\u00edodo: ' + esc(r.titulo) + '</b> \u00b7 ' +
 (fech ? '<span class="okmsg">Fechada em ' + esc(r.fechada.em) + ' por ' + esc(r.fechada.por) + '</span>' : '<span>Em aberto</span>') +
 (r.semDomingo ? ' \u00b7 sem domingo' : '') + '</div>';
 r.avisos.concat(fech ? [] : r.pendencias).forEach(function(a){ h += '<p class="msg erro" style="margin:8px 0">' + esc(a) + '</p>'; });
 r.empresas.forEach(function(emp){
-h += '<div class="panel"><b>' + esc(emp.nome) + '</b>' + (emp.razao ? ' \u00b7 ' + esc(emp.razao) : '') + (emp.cnpj ? ' \u00b7 CNPJ ' + esc(emp.cnpj) : '') +
-'<div class="tscroll" style="margin-top:6px"><table><tr><th>Hub</th><th>Servi\u00e7o</th><th class="n">Quantidade</th><th class="n">Valor unit\u00e1rio</th><th class="n">Subtotal</th></tr>';
+h += '<div class="panel"><div style="font-size:19px;line-height:1.4"><b style="font-size:22px">' + esc(emp.nome) + '</b>' + (emp.razao ? '<br><b>' + esc(emp.razao) + '</b>' : '') + (emp.cnpj ? '<br>CNPJ ' + esc(emp.cnpj) : '') + '</div>' +
+'<div class="tscroll" style="margin-top:8px;font-size:15px"><table><tr><th>Hub</th><th>Servi\u00e7o</th><th class="n">Quantidade</th><th class="n">Valor unit\u00e1rio</th><th class="n">Subtotal</th></tr>';
 emp.hubs.forEach(function(it){
 var primeira = true;
-function hubCel(){ if (primeira) { primeira = false; return '<b>' + esc(it.hub) + '</b>'; } return ''; }
+function hubCel(){ if (primeira) { primeira = false; return '<b style="font-size:17px">' + esc(it.hub) + '</b>'; } return ''; }
 var tem = false;
 it.cidades.forEach(function(c){
 if (!(c.q > 0)) return;
@@ -1076,12 +1082,9 @@ h += fatLinha(hubCel(), 'Entregas \u00b7 ' + esc(c.cidade), c.q, c.unit, c.sub);
 });
 if (it.coleta.q > 0) { tem = true; h += fatLinha(hubCel(), 'Coletas', it.coleta.q, it.coleta.unit, it.coleta.sub); }
 if (!tem && !it.adicionais.length) h += '<tr><td>' + hubCel() + '</td><td colspan="4"><small>Sem entregas ou coletas no per\u00edodo.</small></td></tr>';
-[['extra', 'Entregas extra', 'extra'], ['devol', 'Devolu\u00e7\u00f5es', 'devol']].forEach(function(k){
-var x = it[k[0]];
-if (fech) { if (x.q > 0) h += fatLinha(hubCel(), k[1], x.q, x.unit, x.sub); return; }
-h += '<tr><td>' + hubCel() + '</td><td>' + k[1] + ' <small>(digitar)</small></td><td class="n"><input type="number" min="0" step="1" inputmode="numeric" class="fat-man" data-hub="' + esc(it.hub) + '" data-k="' + k[2] + '" value="' + (x.q || 0) + '" style="width:80px;text-align:right"></td>' +
-'<td class="n">' + (x.unit === null ? '<span class="erro">\u2014</span>' : brl(x.unit)) + '</td><td class="n">' + brl(x.sub) + '</td></tr>';
-});
+if (fech) { if (it.devol.q > 0) h += fatLinha(hubCel(), 'Devolu\u00e7\u00f5es', it.devol.q, it.devol.unit, it.devol.sub); }
+else h += '<tr><td>' + hubCel() + '</td><td>Devolu\u00e7\u00f5es <small>(digitar)</small></td><td class="n"><input type="number" min="0" step="1" inputmode="numeric" class="fat-man" data-hub="' + esc(it.hub) + '" value="' + (it.devol.q || 0) + '" style="width:80px;text-align:right"></td>' +
+'<td class="n">' + (it.devol.unit === null ? '<span class="erro">\u2014</span>' : brl(it.devol.unit)) + '</td><td class="n" data-ds="' + esc(it.hub) + '">' + brl(it.devol.sub) + '</td></tr>';
 if (it.adicionais.length) {
 h += '<tr><td>' + hubCel() + '</td><td colspan="4"><b>Adicionais dos lan\u00e7amentos</b> <small>' + (fech ? '' : '(marque os que entram na cobran\u00e7a)') + '</small></td></tr>';
 it.adicionais.forEach(function(a){
@@ -1089,23 +1092,32 @@ var desc = a.desc ? esc(a.desc) : (esc(a.data.slice(8, 10) + '/' + a.data.slice(
 h += '<tr><td></td><td colspan="3" style="white-space:normal">' + (fech ? '' : '<label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" class="fat-chk" data-id="' + esc(a.id) + '"' + (a.incluir ? ' checked' : '') + '><span>' + desc + '</span></label>') + (fech ? desc : '') + '</td><td class="n">' + (a.incluir ? brl(a.valor) : '<s>' + brl(a.valor) + '</s>') + '</td></tr>';
 });
 }
-if (!fech) {
-h += '<tr><td></td><td>Valor adicional <small>(digitar, R$)</small></td><td class="n"><input type="number" step="0.01" inputmode="decimal" class="fat-ad" data-hub="' + esc(it.hub) + '" value="' + (it.adMan || 0) + '" style="width:100px;text-align:right"></td><td></td><td class="n">' + brl(it.adMan || 0) + '</td></tr>' +
-'<tr><td></td><td>Observa\u00e7\u00e3o</td><td colspan="3"><input type="text" maxlength="300" class="fat-obs" data-hub="' + esc(it.hub) + '" value="' + esc(it.obs || '') + '" placeholder="Aparece no PDF do cliente" style="width:100%"></td></tr>';
-} else {
-if (it.adMan) h += '<tr><td></td><td>Valor adicional</td><td></td><td></td><td class="n">' + brl(it.adMan) + '</td></tr>';
-if (it.obs) h += '<tr><td></td><td>Observa\u00e7\u00e3o</td><td colspan="3" style="white-space:normal">' + esc(it.obs) + '</td></tr>';
-}
-h += '<tr><td colspan="4"><b>Total ' + esc(it.hub) + '</b></td><td class="n"><b>' + brl(it.total) + '</b></td></tr>';
-});
-h += '<tr><td colspan="4"><b>Total ' + esc(emp.nome) + '</b></td><td class="n"><b>' + brl(emp.total) + '</b></td></tr></table></div></div>';
-});
-h += '<div class="panel total"><span>Total da fatura</span><strong>' + brl(r.total) + '</strong></div>';
 if (fech) {
-h += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="send" id="f-pdf" style="flex:1">Baixar PDF</button>' +
+it.adLinhas.forEach(function(l){ h += '<tr><td></td><td colspan="3" style="white-space:normal">Adicional' + (l.obs ? ' \u00b7 ' + esc(l.obs) : '') + '</td><td class="n">' + brl(l.valor) + '</td></tr>'; });
+if (it.admin) h += '<tr><td></td><td colspan="3">Administra\u00e7\u00e3o</td><td class="n">' + brl(it.admin) + '</td></tr>';
+if (it.obs) h += '<tr><td></td><td>Observa\u00e7\u00e3o</td><td colspan="3" style="white-space:normal">' + esc(it.obs) + '</td></tr>';
+} else {
+h += '<tr><td></td><td colspan="4"><b>Adicionais digitados</b> <small>(valor e observa\u00e7\u00e3o de cada um)</small></td></tr>';
+it.adLinhas.forEach(function(l, i){
+h += '<tr><td></td><td colspan="3"><div style="display:flex;gap:6px"><input type="number" step="0.01" inputmode="decimal" class="fat-al-v" data-hub="' + esc(it.hub) + '" data-i="' + i + '" value="' + (l.valor || 0) + '" style="width:110px;text-align:right" aria-label="Valor do adicional">' +
+'<input type="text" maxlength="300" class="fat-al-o" data-hub="' + esc(it.hub) + '" data-i="' + i + '" value="' + esc(l.obs || '') + '" placeholder="Observa\u00e7\u00e3o deste adicional" style="flex:1;min-width:120px"></div></td>' +
+'<td class="n"><button type="button" class="mini fat-al-del" data-hub="' + esc(it.hub) + '" data-i="' + i + '" aria-label="Remover linha">\u2715</button></td></tr>';
+});
+h += '<tr><td></td><td colspan="4"><button type="button" class="mini fat-al-add" data-hub="' + esc(it.hub) + '">+ linha de adicional</button></td></tr>';
+h += '<tr><td></td><td>Administra\u00e7\u00e3o <small>(digitar, R$)</small></td><td class="n"><input type="number" step="0.01" inputmode="decimal" class="fat-adm" data-hub="' + esc(it.hub) + '" value="' + (it.admin || 0) + '" style="width:110px;text-align:right"></td><td></td><td class="n" data-as="' + esc(it.hub) + '">' + brl(it.admin || 0) + '</td></tr>' +
+'<tr><td></td><td>Observa\u00e7\u00e3o <small>(da nota)</small></td><td colspan="3"><input type="text" maxlength="300" class="fat-obs" data-hub="' + esc(it.hub) + '" value="' + esc(it.obs || '') + '" placeholder="Aparece nos dois PDFs" style="width:100%"></td></tr>';
+}
+h += '<tr><td colspan="4"><b>Total ' + esc(it.hub) + '</b></td><td class="n"><b data-th="' + esc(it.hub) + '">' + brl(it.total) + '</b></td></tr>';
+});
+h += '<tr><td colspan="4"><b>Total ' + esc(emp.nome) + '</b></td><td class="n"><b data-te="' + esc(emp.nome) + '">' + brl(emp.total) + '</b></td></tr></table></div></div>';
+});
+h += '<div class="panel total"><span>Total da fatura</span><strong id="f-tot">' + brl(r.total) + '</strong></div>';
+if (fech) {
+h += '<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="send fat-pdf" data-t="completo" style="flex:1">Baixar PDF completo</button>' +
+'<button type="button" class="send fat-pdf" data-t="resumido" style="flex:1">Baixar PDF resumido</button>' +
 '<button type="button" class="mini" id="f-reabrir">Reabrir</button></div>';
 } else {
-h += '<button type="button" class="send" id="f-fechar"' + ((r.pendencias.length || r.bloqueadaPorSobreposicao) ? ' disabled' : '') + '>Fechar semana e gerar PDF</button>';
+h += '<button type="button" class="send" id="f-fechar"' + ((r.pendencias.length || r.bloqueadaPorSobreposicao) ? ' disabled' : '') + '>Fechar semana e gerar PDFs</button>';
 }
 h += '<p class="msg" id="f-msg2" role="status"></p><div id="f-pdfs"></div>';
 return h;
@@ -1115,27 +1127,58 @@ fatPdf = {};
 var out = document.getElementById('f-pdfs');
 out.innerHTML = lista.map(function(x, i){
 fatPdf[i] = x;
-return '<div>' + esc(x.nome) + ' \u00b7 ' + brl(x.total) + '<br><button type="button" class="mini fat-baixar" data-i="' + i + '">Baixar PDF</button></div>';
+return '<div style="margin:6px 0">' + esc(x.nome) + ' \u00b7 ' + (x.tipo === 'resumido' ? 'resumido' : 'completo') + ' \u00b7 ' + brl(x.total) + '<br><button type="button" class="mini fat-baixar" data-i="' + i + '">Baixar PDF</button></div>';
 }).join('');
 out.querySelectorAll('.fat-baixar').forEach(function(b){
 b.addEventListener('click', function(){ baixarPdf(fatPdf[b.getAttribute('data-i')]); });
 });
 }
-function ligarFatura(){
-var r = fatEst;
-document.querySelectorAll('.fat-man,.fat-ad,.fat-obs,.fat-chk').forEach(function(i){
-i.addEventListener('change', function(){
+function fatSync(r){
 var d = lerFat();
 r.empresas.forEach(function(emp){ emp.hubs.forEach(function(it){
-if (d.extra[it.hub] !== undefined) it.extra.q = d.extra[it.hub];
 if (d.devol[it.hub] !== undefined) it.devol.q = d.devol[it.hub];
-if (d.adMan[it.hub] !== undefined) it.adMan = d.adMan[it.hub];
+if (d.admin[it.hub] !== undefined) it.admin = d.admin[it.hub];
 if (d.obs[it.hub] !== undefined) it.obs = d.obs[it.hub];
+if (d.adLin[it.hub] !== undefined) it.adLinhas = d.adLin[it.hub].filter(function(x){ return !!x; });
 it.adicionais.forEach(function(a){ a.incluir = d.adExc.indexOf(a.id) < 0; });
 }); });
+}
+function fatTotais(r){
+function ps(sel, v){ document.querySelectorAll(sel).forEach(function(e){ e.textContent = brl(v); }); }
+r.empresas.forEach(function(emp){
+emp.hubs.forEach(function(it){
+var q = function(a){ return '[' + a + '="' + it.hub.replace(/"/g, '') + '"]'; };
+ps(q('data-th'), it.total); ps(q('data-ds'), it.devol.sub); ps(q('data-as'), it.admin || 0);
+});
+ps('[data-te="' + emp.nome.replace(/"/g, '') + '"]', emp.total);
+});
+ps('#f-tot', r.total);
+}
+function fatRedesenhar(r){
 fatRecalc(r);
 document.getElementById('f-res').innerHTML = renderFatura(r);
 ligarFatura();
+}
+function ligarFatura(){
+var r = fatEst;
+document.querySelectorAll('.fat-chk').forEach(function(i){
+i.addEventListener('change', function(){ fatSync(r); fatRedesenhar(r); });
+});
+document.querySelectorAll('.fat-man,.fat-adm,.fat-obs,.fat-al-v,.fat-al-o').forEach(function(i){
+i.addEventListener('change', function(){ fatSync(r); fatRecalc(r); fatTotais(r); });
+});
+document.querySelectorAll('.fat-al-add').forEach(function(b){
+b.addEventListener('click', function(){
+fatSync(r);
+r.empresas.forEach(function(emp){ emp.hubs.forEach(function(it){ if (it.hub === b.getAttribute('data-hub')) it.adLinhas.push({ valor: 0, obs: '' }); }); });
+fatRedesenhar(r);
+});
+});
+document.querySelectorAll('.fat-al-del').forEach(function(b){
+b.addEventListener('click', function(){
+fatSync(r);
+r.empresas.forEach(function(emp){ emp.hubs.forEach(function(it){ if (it.hub === b.getAttribute('data-hub')) it.adLinhas.splice(Number(b.getAttribute('data-i')), 1); }); });
+fatRedesenhar(r);
 });
 });
 var m = document.getElementById('f-msg2');
@@ -1143,7 +1186,7 @@ var fc = document.getElementById('f-fechar');
 if (fc) fc.addEventListener('click', function(){
 if (!fc.getAttribute('data-ok')) {
 fc.setAttribute('data-ok', '1'); fc.textContent = 'Confirmar? Depois de fechada, os valores n\u00e3o mudam.';
-setTimeout(function(){ fc.removeAttribute('data-ok'); fc.textContent = 'Fechar semana e gerar PDF'; }, 5000);
+setTimeout(function(){ fc.removeAttribute('data-ok'); fc.textContent = 'Fechar semana e gerar PDFs'; }, 5000);
 return;
 }
 fc.disabled = true; fc.textContent = 'Fechando\u2026';
@@ -1154,30 +1197,32 @@ document.getElementById('f-res').innerHTML = renderFatura(x);
 ligarFatura();
 var m2 = document.getElementById('f-msg2');
 if (x.erroPdf) { m2.className = 'msg erro'; m2.textContent = x.erroPdf; }
-else { m2.className = 'msg okmsg'; m2.textContent = 'Semana fechada. PDF salvo no Drive (pasta Faturas TC Solutions).'; listarPdfsFat(x.pdfs); }
+else { m2.className = 'msg okmsg'; m2.textContent = 'Semana fechada. PDFs (completo e resumido) salvos no Drive, pasta Faturas TC Solutions.'; listarPdfsFat(x.pdfs); }
 })
 .withFailureHandler(function(e){
 if (expirou(e)) return;
-fc.disabled = false; fc.textContent = 'Fechar semana e gerar PDF';
+fc.disabled = false; fc.textContent = 'Fechar semana e gerar PDFs';
 m.className = 'msg erro'; m.textContent = e.message;
 })
 .fecharFatura(token, lerFat());
 });
-var fp = document.getElementById('f-pdf');
-if (fp) fp.addEventListener('click', function(){
+document.querySelectorAll('.fat-pdf').forEach(function(fp){
+fp.addEventListener('click', function(){
+var rot = fp.textContent;
 fp.disabled = true; fp.textContent = 'Gerando\u2026';
 google.script.run
 .withSuccessHandler(function(lista){
-fp.disabled = false; fp.textContent = 'Baixar PDF';
+fp.disabled = false; fp.textContent = rot;
 m.className = 'msg okmsg'; m.textContent = 'PDF salvo no Drive (pasta Faturas TC Solutions).';
 listarPdfsFat(lista);
 })
 .withFailureHandler(function(e){
 if (expirou(e)) return;
-fp.disabled = false; fp.textContent = 'Baixar PDF';
+fp.disabled = false; fp.textContent = rot;
 m.className = 'msg erro'; m.textContent = e.message;
 })
-.gerarPdfFatura(token, lerFat());
+.gerarPdfFatura(token, lerFat(), fp.getAttribute('data-t'));
+});
 });
 var fr = document.getElementById('f-reabrir');
 if (fr) fr.addEventListener('click', function(){
